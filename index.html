@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BKash Limit Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a; --card: #111827; --card2: #1a2236;
+    --pink: #e2136e; --pink2: #ff4d9e; --green: #00d68f;
+    --yellow: #ffb300; --red: #ff3d3d; --text: #e8eaf0;
+    --muted: #6b7280; --border: #1f2d45;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'JetBrains Mono', monospace; min-height: 100vh; }
+
+  .topbar { background: linear-gradient(135deg, #e2136e 0%, #a0095a 100%); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 20px rgba(226,19,110,0.4); }
+  .topbar h1 { font-size: 18px; font-weight: 700; color: #fff; }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .topbar span { font-size: 11px; color: rgba(255,255,255,0.7); }
+  .btn-admin { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); color: #fff; border-radius: 8px; padding: 5px 12px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .btn-admin:hover { background: rgba(255,255,255,0.3); }
+
+  .container { padding: 16px; max-width: 900px; margin: 0 auto; }
+
+  /* PAGES */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .stats-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; text-align: center; }
+  .stat-card .val { font-size: 18px; font-weight: 700; color: var(--pink); }
+  .stat-card .lbl { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .group-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 16px; scrollbar-width: none; }
+  .group-tabs::-webkit-scrollbar { display: none; }
+  .tab { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 6px 16px; font-size: 12px; cursor: pointer; white-space: nowrap; transition: all 0.2s; color: var(--muted); }
+  .tab.active { background: var(--pink); border-color: var(--pink); color: #fff; }
+
+  .bulk-bar { background: var(--card2); border: 1px solid var(--pink); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; display: none; }
+  .bulk-bar.visible { display: block; }
+  .bulk-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .bulk-count { font-size: 13px; color: var(--pink); font-weight: 700; }
+  .bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-sm { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 5px 12px; font-size: 11px; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .btn-sm:hover { border-color: var(--muted); }
+  .btn-sm.copy { border-color: var(--green); color: var(--green); }
+  .btn-sm.danger { border-color: var(--red); color: var(--red); }
+  .bulk-input-row { display: flex; gap: 8px; margin-top: 10px; }
+  .bulk-input-row input { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 15px; outline: none; }
+  .bulk-input-row input:focus { border-color: var(--pink); }
+  .bulk-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .btn-bulk-half { width: 100%; padding: 11px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; background: var(--pink); color: #fff; }
+  .btn-bulk-half.out { background: var(--red); }
+  .btn-bulk-half:hover { opacity: 0.85; }
+  .btn-bulk-add { background: var(--pink); color: #fff; border: none; border-radius: 8px; padding: 0 18px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .btn-bulk-add:hover { background: var(--pink2); }
+
+  .mode-toggle { display: flex; gap: 8px; margin-bottom: 12px; }
+  .mode-btn { flex: 1; padding: 9px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; transition: all 0.2s; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
+  .mode-btn.active { background: var(--pink); border-color: var(--pink); color: #fff; }
+
+  .search-bar { display: flex; gap: 8px; margin-bottom: 14px; }
+  .search-bar input { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 13px; outline: none; }
+  .search-bar input:focus { border-color: var(--pink); }
+  .search-bar input::placeholder { color: var(--muted); }
+
+  .number-list { display: flex; flex-direction: column; gap: 8px; }
+  .number-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; transition: all 0.2s; cursor: pointer; user-select: none; }
+  .number-card:hover { border-color: var(--pink); }
+  .number-card.multi-selected { border-color: var(--pink); background: var(--card2); }
+  .num-check { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; font-size: 12px; }
+  .number-card.multi-selected .num-check { background: var(--pink); border-color: var(--pink); }
+  .num-info { flex: 1; }
+  .num-text { font-size: 14px; font-weight: 700; color: var(--text); letter-spacing: 0.5px; }
+  .num-group { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .progress-wrap { margin-top: 6px; }
+  .progress-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; width: 120px; }
+  .progress-fill { height: 100%; border-radius: 2px; transition: width 0.4s; }
+  .progress-fill.good { background: var(--green); }
+  .progress-fill.warn { background: var(--yellow); }
+  .progress-fill.danger { background: var(--red); }
+  .limit-info { text-align: right; }
+  .limit-remaining { font-size: 13px; font-weight: 700; }
+  .limit-remaining.good { color: var(--green); }
+  .limit-remaining.warn { color: var(--yellow); }
+  .limit-remaining.danger { color: var(--red); }
+  .limit-label { font-size: 10px; color: var(--muted); }
+  .btn-copy-num { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 4px 8px; font-size: 11px; cursor: pointer; font-family: 'JetBrains Mono', monospace; flex-shrink: 0; }
+  .btn-copy-num:hover { border-color: var(--green); color: var(--green); }
+  .number-card.disabled-num { opacity: 0.45; }
+  .number-card.disabled-num .num-text { text-decoration: line-through; color: var(--red); }
+  .btn-disable { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 4px 7px; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+  .btn-disable:hover { border-color: var(--red); color: var(--red); }
+  .replace-row { display: flex; gap: 8px; margin-top: 10px; }
+  .replace-row input { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 13px; outline: none; }
+  .replace-row input:focus { border-color: var(--yellow); }
+  .btn-replace { background: var(--yellow); color: #000; border: none; border-radius: 8px; padding: 0 14px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal { background: var(--card); border-radius: 20px 20px 0 0; padding: 20px; width: 100%; max-width: 500px; border-top: 2px solid var(--pink); transform: translateY(20px); transition: transform 0.3s; max-height: 90vh; overflow-y: auto; }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal h3 { font-size: 16px; color: var(--pink); margin-bottom: 4px; }
+  .modal-num-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .modal-num { font-size: 20px; font-weight: 700; flex: 1; }
+  .btn-copy-modal { background: var(--card2); border: 1px solid var(--green); color: var(--green); border-radius: 8px; padding: 7px 14px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .btn-copy-modal:hover { background: var(--green); color: #000; }
+  .limit-display { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .limit-box { background: var(--bg); border-radius: 10px; padding: 12px; border: 1px solid var(--border); }
+  .limit-box .ltype { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .limit-box .lused { font-size: 13px; color: var(--muted); }
+  .limit-box .lrem { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .entry-section { margin-top: 8px; }
+  .entry-section label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 6px; }
+  .entry-row { display: flex; gap: 8px; }
+  .entry-row input { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 16px; outline: none; }
+  .entry-row input:focus { border-color: var(--pink); }
+  .btn-add { background: var(--pink); color: #fff; border: none; border-radius: 8px; padding: 0 20px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .btn-add:hover { background: var(--pink2); }
+  .history-list { margin-top: 14px; max-height: 180px; overflow-y: auto; }
+  .history-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .history-item:last-child { border-bottom: none; }
+  .history-item .h-date { color: var(--muted); }
+  .history-item .h-amt { color: var(--green); font-weight: 700; }
+  .history-item .h-del { color: var(--red); cursor: pointer; font-size: 11px; }
+  .balance-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin-top: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .bal-lbl { font-size: 12px; color: var(--muted); }
+  .bal-val { font-size: 18px; font-weight: 700; }
+  .bal-val.pos { color: var(--green); }
+  .bal-val.neg { color: var(--red); }
+  .bal-val.zero { color: var(--muted); }
+  .history-item .h-amt.out { color: var(--red); }
+  .modal-close { width: 100%; margin-top: 14px; background: var(--card2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 13px; cursor: pointer; }
+  .modal-close:hover { border-color: var(--muted); }
+
+  /* ADMIN PAGE */
+  .admin-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .admin-header h2 { font-size: 18px; font-weight: 700; color: var(--pink); flex: 1; }
+  .btn-back { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 16px; font-size: 12px; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+
+  .admin-section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .admin-section h3 { font-size: 13px; color: var(--pink); margin-bottom: 12px; }
+  .input-field { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 13px; outline: none; margin-bottom: 8px; }
+  .input-field:focus { border-color: var(--pink); }
+  .input-field::placeholder { color: var(--muted); }
+  textarea.input-field { resize: vertical; min-height: 120px; font-size: 12px; }
+  .btn-primary { background: var(--pink); color: #fff; border: none; border-radius: 8px; padding: 10px 20px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: 'JetBrains Mono', monospace; width: 100%; }
+  .btn-primary:hover { background: var(--pink2); }
+
+  .group-list { display: flex; flex-direction: column; gap: 8px; }
+  .group-item { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: flex; align-items: center; justify-content: space-between; }
+  .group-item-info .g-name { font-size: 14px; font-weight: 700; }
+  .group-item-info .g-count { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .btn-del-group { background: transparent; border: 1px solid var(--red); color: var(--red); border-radius: 6px; padding: 5px 12px; font-size: 11px; cursor: pointer; font-family: 'JetBrains Mono', monospace; }
+  .btn-del-group:hover { background: var(--red); color: #fff; }
+
+  .cash-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .cs-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 10px; display: flex; align-items: center; gap: 8px; }
+  .cs-item.in { border-color: rgba(0,214,143,0.3); }
+  .cs-item.out { border-color: rgba(255,61,61,0.3); }
+  .cs-item.bal { border-color: rgba(226,19,110,0.3); }
+  .cs-icon { font-size: 18px; }
+  .cs-lbl { font-size: 9px; color: var(--muted); margin-bottom: 3px; }
+  .cs-val { font-size: 13px; font-weight: 700; }
+  .cs-item.in .cs-val { color: var(--green); }
+  .cs-item.out .cs-val { color: var(--red); }
+  .cs-item.bal .cs-val { color: var(--pink); }
+  .simple-summary { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .ss-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+  .ss-icon { font-size: 14px; }
+  .ss-lbl { color: var(--muted); font-size: 12px; }
+  .ss-total { color: var(--text); font-weight: 700; }
+  .ss-sep { color: var(--border); }
+  .ss-rem { font-weight: 700; font-size: 14px; }
+  .ss-rem.good { color: var(--green); }
+  .ss-rem.warn { color: var(--yellow); }
+  .ss-rem.danger { color: var(--red); }
+  .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--green); color: #000; font-weight: 700; padding: 12px 24px; border-radius: 30px; font-size: 13px; z-index: 999; transition: transform 0.3s; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; font-size: 13px; }
+  .reset-note { background: var(--card2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 11px; color: var(--muted); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>📱 BKash Tracker</h1>
+  <div class="topbar-right">
+    <span id="todayDate"></span>
+    <button class="btn-admin" onclick="showPage('admin')">⚙️ Groups</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- MAIN PAGE -->
+  <div class="page active" id="pageMain">
+    <div class="stats-bar">
+      <div class="stat-card"><div class="val" id="statTotal">0</div><div class="lbl">Total Numbers</div></div>
+      <div class="stat-card"><div class="val" id="statAvail" style="color:var(--green)">0</div><div class="lbl">Available</div></div>
+      <div class="stat-card"><div class="val" id="statFull" style="color:var(--red)">0</div><div class="lbl">Limit Full</div></div>
+    </div>
+    <div class="reset-note">
+      <span>Monthly limit resets on 1st of each month</span>
+      <span id="daysLeft"></span>
+    </div>
+
+    <!-- TOTAL SUMMARY -->
+    <div class="simple-summary">
+      <div class="ss-row">
+        <span class="ss-icon">📅</span>
+        <span class="ss-lbl">Daily Limit:</span>
+        <span class="ss-total" id="sumDailyTotal">৳0</span>
+        <span class="ss-sep">|</span>
+        <span class="ss-lbl">বাকি:</span>
+        <span class="ss-rem" id="sumDailyRem">৳0</span>
+      </div>
+      <div class="ss-row">
+        <span class="ss-icon">📆</span>
+        <span class="ss-lbl">Monthly Limit:</span>
+        <span class="ss-total" id="sumMonthTotal">৳0</span>
+        <span class="ss-sep">|</span>
+        <span class="ss-lbl">বাকি:</span>
+        <span class="ss-rem" id="sumMonthRem">৳0</span>
+      </div>
+    </div>
+    <!-- DAILY CASH SUMMARY -->
+    <div class="cash-summary">
+      <div class="cs-item in">
+        <div class="cs-icon">📥</div>
+        <div class="cs-info">
+          <div class="cs-lbl">আজকে ঢুকেছে</div>
+          <div class="cs-val" id="csTotalIn">৳0</div>
+        </div>
+      </div>
+      <div class="cs-item out">
+        <div class="cs-icon">📤</div>
+        <div class="cs-info">
+          <div class="cs-lbl">আজকে বের হয়েছে</div>
+          <div class="cs-val" id="csTotalOut">৳0</div>
+        </div>
+      </div>
+      <div class="cs-item bal">
+        <div class="cs-icon">💰</div>
+        <div class="cs-info">
+          <div class="cs-lbl">এখন মোট আছে</div>
+          <div class="cs-val" id="csTotalBal">৳0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="group-tabs" id="groupTabs"></div>
+    <div class="mode-toggle">
+      <button class="mode-btn active" id="modeSingle" onclick="setMode('single')">👆 Single Mode</button>
+      <button class="mode-btn" id="modeMulti" onclick="setMode('multi')">☑️ Bulk Select Mode</button>
+    </div>
+    <div class="bulk-bar" id="bulkBar">
+      <div class="bulk-top">
+        <span class="bulk-count"><span id="selCount">0</span> টা selected</span>
+        <div class="bulk-actions">
+          <button class="btn-sm" onclick="selectAll()">সব Select</button>
+          <button class="btn-sm copy" onclick="copySelectedNumbers()">📋 Copy</button>
+          <button class="btn-sm" onclick="clearSelection()">Clear</button>
+        </div>
+      </div>
+      <div class="bulk-input-row">
+        <input type="number" id="bulkAmount" placeholder="Amount দাও (সব গুলোতে add হবে)" min="1">
+      </div>
+      <div class="bulk-btn-row">
+        <button class="btn-bulk-half" onclick="bulkAddTransaction('in')">➕ ADD</button>
+        <button class="btn-bulk-half out" onclick="bulkAddTransaction('out')">➖ OUT</button>
+      </div>
+    </div>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Number search করো...">
+    </div>
+    <div class="number-list" id="numberList"></div>
+  </div>
+
+  <!-- ADMIN PAGE -->
+  <div class="page" id="pageAdmin">
+    <div class="admin-header">
+      <button class="btn-back" onclick="showPage('main')">← Back</button>
+      <h2>⚙️ Group Management</h2>
+    </div>
+
+    <!-- ADD NEW GROUP -->
+    <div class="admin-section">
+      <h3>➕ নতুন Group যোগ করো</h3>
+      <input type="text" class="input-field" id="newGroupName" placeholder="Group এর নাম লিখো (যেমন: CLONE S3)">
+      <textarea class="input-field" id="newGroupNumbers" placeholder="Numbers paste করো (প্রতিটা number আলাদা line এ)&#10;01XXXXXXXXX&#10;01XXXXXXXXX&#10;..."></textarea>
+      <button class="btn-primary" onclick="addGroup()">✅ Group Add করো</button>
+    </div>
+
+    <!-- EXISTING GROUPS -->
+    <div class="admin-section">
+      <h3>📋 Current Groups</h3>
+      <div class="group-list" id="adminGroupList"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- SINGLE MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3 id="modalGroup"></h3>
+    <div class="modal-num-row">
+      <div class="modal-num" id="modalNum"></div>
+      <button class="btn-copy-modal" onclick="copyModalNumber()">📋 Copy</button>
+    </div>
+    <div class="limit-display">
+      <div class="limit-box">
+        <div class="ltype">📅 Daily (50,000)</div>
+        <div class="lused">Used: <span id="dUsed">0</span></div>
+        <div class="lrem" id="dRem" style="color:var(--green)">50,000</div>
+        <div style="font-size:10px;color:var(--muted)">remaining</div>
+      </div>
+      <div class="limit-box">
+        <div class="ltype">📆 Monthly (3,00,000)</div>
+        <div class="lused">Used: <span id="mUsed">0</span></div>
+        <div class="lrem" id="mRem" style="color:var(--green)">3,00,000</div>
+        <div style="font-size:10px;color:var(--muted)">remaining</div>
+      </div>
+    </div>
+    <div class="entry-section">
+      <label>➕ টাকা ঢুকলো (Deposit)</label>
+      <div class="entry-row">
+        <input type="number" id="amountInput" placeholder="যেমন: 10000" min="1">
+        <button class="btn-add" onclick="addTransaction('in')">ADD</button>
+      </div>
+      <label style="margin-top:10px;display:block">➖ টাকা বের হলো (Withdraw)</label>
+      <div class="entry-row">
+        <input type="number" id="withdrawInput" placeholder="যেমন: 10000" min="1">
+        <button class="btn-add" style="background:var(--red)" onclick="addTransaction('out')">OUT</button>
+      </div>
+    </div>
+    <div class="balance-box">
+      <span class="bal-lbl">💰 Balance:</span>
+      <span class="bal-val" id="balanceVal">৳0</span>
+    </div>
+    <div class="history-list" id="historyList"></div>
+    <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:8px">⚠️ Number Management</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button class="btn-disable" id="btnDisable" onclick="toggleDisable()" style="flex:1;padding:8px">🚫 Disable / Enable</button>
+      </div>
+      <div class="replace-row">
+        <input type="text" id="replaceInput" placeholder="নতুন number দাও (replace করতে)">
+        <button class="btn-replace" onclick="replaceNumber()">🔄 Replace</button>
+      </div>
+    </div>
+    <button class="modal-close" onclick="closeModal()">বন্ধ করো</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DAILY_LIMIT = 50000;
+const MONTHLY_LIMIT = 300000;
+
+// Load groups from localStorage or use default
+const DEFAULT_GROUPS = {
+  "CLONE S2": [
+    "01312756268","01347017417","01987016596","01862358235","01341182528",
+    "01605195385","01604313289","01990936391","01340972917","01861686618",
+    "01988900891","01909176061","01872595548","01755834237","01862251677",
+    "01857161427","01624625874","01340972911","01312768505","01619211955",
+    "01845906274","01826028130","01629627717","01604099533","01310255872",
+    "01604101508","01338683168","01614458997","01640924961","01610796088",
+    "01400998119","01961565721","01605165824","01341213180","01341182570",
+    "01806191257","01312758403","01862354237","01312732692","01874085355",
+    "01861813102","01312733952","01863584383","01341988573","01870865050",
+    "01851604915","01341182672","01873677850","01824717544","01806868429",
+    "01784428064","01618552066","01619167491","01312773423","01929138833",
+    "01613831242","01845587869","01310259543","01606124600","01716987586",
+    "01345350075"
+  ]
+};
+
+let GROUPS = JSON.parse(localStorage.getItem('bkash_groups') || 'null') || DEFAULT_GROUPS;
+let data = JSON.parse(localStorage.getItem("bkash_tracker") || "{}");
+let disabledNums = JSON.parse(localStorage.getItem("bkash_disabled") || "[]");
+let selectedNum = null;
+let currentGroup = Object.keys(GROUPS)[0] || '';
+let mode = 'single';
+let selectedNums = new Set();
+
+function saveGroups() { localStorage.setItem('bkash_groups', JSON.stringify(GROUPS)); }
+function saveData() { localStorage.setItem("bkash_tracker", JSON.stringify(data)); }
+function saveDisabled() { localStorage.setItem("bkash_disabled", JSON.stringify(disabledNums)); }
+function today() { return new Date().toISOString().split('T')[0]; }
+function thisMonth() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
+function getNumData(num) { if (!data[num]) data[num] = { transactions: [] }; return data[num]; }
+function getDailyUsed(num) { return getNumData(num).transactions.filter(x => x.date === today() && (x.type||'in')==='in').reduce((s,x) => s+x.amount, 0); }
+function getMonthlyUsed(num) { return getNumData(num).transactions.filter(x => x.date.startsWith(thisMonth()) && (x.type||'in')==='in').reduce((s,x) => s+x.amount, 0); }
+function fmt(n) { return n.toLocaleString('en-IN'); }
+function getBalance(num) {
+  const txns = getNumData(num).transactions;
+  const inn = txns.filter(x => (x.type||'in')==='in').reduce((s,x) => s+x.amount, 0);
+  const out = txns.filter(x => x.type==='out').reduce((s,x) => s+x.amount, 0);
+  return inn - out;
+}
+
+function getStatus(rem, total) { const p = rem/total; return p > 0.4 ? 'good' : p > 0.1 ? 'warn' : 'danger'; }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function copyText(text, msg) {
+  navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => {
+    const el = document.createElement('textarea');
+    el.value = text; document.body.appendChild(el); el.select();
+    document.execCommand('copy'); document.body.removeChild(el);
+    showToast(msg);
+  });
+}
+
+function showPage(p) {
+  document.getElementById('pageMain').classList.toggle('active', p === 'main');
+  document.getElementById('pageAdmin').classList.toggle('active', p === 'admin');
+  if (p === 'admin') renderAdminGroups();
+  if (p === 'main') { renderTabs(); render(); }
+}
+
+// ---- ADMIN ----
+function addGroup() {
+  const name = document.getElementById('newGroupName').value.trim();
+  const raw = document.getElementById('newGroupNumbers').value.trim();
+  if (!name) { showToast('⚠️ Group name দাও!'); return; }
+  if (!raw) { showToast('⚠️ Numbers দাও!'); return; }
+  const nums = raw.split('\n').map(n => n.trim()).filter(n => n.length >= 10);
+  if (nums.length === 0) { showToast('⚠️ Valid number পাওয়া যায়নি!'); return; }
+  if (GROUPS[name]) { showToast('⚠️ এই নামে group আগে থেকেই আছে!'); return; }
+  GROUPS[name] = nums;
+  saveGroups();
+  document.getElementById('newGroupName').value = '';
+  document.getElementById('newGroupNumbers').value = '';
+  showToast(`✅ "${name}" group add হয়েছে (${nums.length} টা number)`);
+  renderAdminGroups();
+}
+
+function deleteGroup(name) {
+  delete GROUPS[name];
+  saveGroups();
+  if (currentGroup === name) currentGroup = Object.keys(GROUPS)[0] || '';
+  showToast(`🗑️ "${name}" delete হয়েছে`);
+  renderAdminGroups();
+}
+
+function renderAdminGroups() {
+  const list = document.getElementById('adminGroupList');
+  const keys = Object.keys(GROUPS);
+  if (keys.length === 0) {
+    list.innerHTML = `<div class="empty">কোনো group নেই</div>`;
+    return;
+  }
+  list.innerHTML = keys.map(g => `
+    <div class="group-item">
+      <div class="group-item-info">
+        <div class="g-name">${g}</div>
+        <div class="g-count">${GROUPS[g].length} টা number</div>
+      </div>
+      <button class="btn-del-group" onclick="deleteGroup('${g}')">🗑️ Delete</button>
+    </div>`).join('');
+}
+
+// ---- MAIN ----
+function copyModalNumber() { copyText(selectedNum, '✅ Number copied!'); }
+function copySelectedNumbers() {
+  if (selectedNums.size === 0) { showToast('⚠️ কোনো number select করোনি!'); return; }
+  copyText(Array.from(selectedNums).join('\n'), `✅ ${selectedNums.size} টা number copied!`);
+}
+function copyNumFromCard(e, num) { e.stopPropagation(); copyText(num, '✅ Number copied!'); }
+
+function setMode(m) {
+  mode = m;
+  clearSelection();
+  document.getElementById('modeSingle').classList.toggle('active', m === 'single');
+  document.getElementById('modeMulti').classList.toggle('active', m === 'multi');
+  document.getElementById('bulkBar').classList.toggle('visible', m === 'multi');
+  render();
+}
+
+function selectAll() {
+  const search = document.getElementById('searchInput').value.trim();
+  (GROUPS[currentGroup] || []).filter(n => n.includes(search)).forEach(n => selectedNums.add(n));
+  updateBulkCount(); render();
+}
+function clearSelection() { selectedNums.clear(); updateBulkCount(); render(); }
+function updateBulkCount() { document.getElementById('selCount').textContent = selectedNums.size; }
+function toggleSelect(num) {
+  if (selectedNums.has(num)) selectedNums.delete(num); else selectedNums.add(num);
+  updateBulkCount(); render();
+}
+
+function bulkAddTransaction(type) {
+  const amt = parseInt(document.getElementById('bulkAmount').value);
+  if (!amt || amt <= 0) { showToast('⚠️ Amount দাও!'); return; }
+  if (selectedNums.size === 0) { showToast('⚠️ কোনো number select করোনি!'); return; }
+  selectedNums.forEach(num => {
+    getNumData(num).transactions.push({ id: Date.now().toString() + Math.random(), date: today(), time: nowTime(), amount: amt, type: type || 'in' });
+  });
+  saveData();
+  const label = type === 'out' ? 'থেকে ৳' + fmt(amt) + ' বের হয়েছে!' : 'এ ৳' + fmt(amt) + ' add হয়েছে!';
+  showToast(`✅ ${selectedNums.size} টা number ${label}`);
+  document.getElementById('bulkAmount').value = '';
+  clearSelection(); render();
+}
+
+function render() {
+  const search = document.getElementById('searchInput').value.trim();
+  const list = document.getElementById('numberList');
+  const allNums = GROUPS[currentGroup] || [];
+  const filtered = allNums.map((n, i) => ({num: n, idx: i})).filter(({num}) => num.includes(search));
+  if (filtered.length === 0) { list.innerHTML = `<div class="empty">কোনো number পাওয়া যায়নি</div>`; return; }
+  list.innerHTML = filtered.map(({num, idx}) => {
+    const dUsed = getDailyUsed(num), mUsed = getMonthlyUsed(num);
+    const dRem = Math.max(0, DAILY_LIMIT - dUsed), mRem = Math.max(0, MONTHLY_LIMIT - mUsed);
+    const mPct = Math.min(100, (mUsed / MONTHLY_LIMIT) * 100);
+    const status = getStatus(mRem, MONTHLY_LIMIT);
+    const isSelected = selectedNums.has(num);
+    const isDisabled = disabledNums.includes(num);
+    const cardClick = mode === 'multi' ? `toggleSelect('${num}')` : `openModal('${num}')`;
+    return `
+    <div class="number-card ${isSelected ? 'multi-selected' : ''} ${isDisabled ? 'disabled-num' : ''}" onclick="${cardClick}">
+      <div style="font-size:11px;color:var(--muted);min-width:22px;text-align:center">${idx+1}</div>
+      ${mode === 'multi' ? `<div class="num-check">${isSelected ? '✓' : ''}</div>` : ''}
+      <div class="num-info">
+        <div class="num-text">${num}</div>
+        <div class="num-group">${currentGroup}</div>
+        <div class="progress-wrap"><div class="progress-bar"><div class="progress-fill ${status}" style="width:${mPct}%"></div></div></div>
+      </div>
+      <div class="limit-info">
+        <div class="limit-remaining ${status}">৳${fmt(mRem)}</div>
+        <div class="limit-label">monthly বাকি</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px">Daily: ৳${fmt(dRem)}</div>
+      </div>
+      ${mode === 'single' ? `<button class="btn-copy-num" onclick="copyNumFromCard(event,'${num}')">📋</button>` : ''}
+    </div>`;
+  }).join('');
+  updateStats();
+}
+
+function updateStats() {
+  const all = Object.values(GROUPS).flat();
+  document.getElementById('statTotal').textContent = all.length;
+  document.getElementById('statAvail').textContent = all.filter(n => getMonthlyUsed(n) < MONTHLY_LIMIT).length;
+  document.getElementById('statFull').textContent = all.filter(n => getMonthlyUsed(n) >= MONTHLY_LIMIT).length;
+  updateSummary(all);
+}
+
+function updateSummary(all) {
+  const activeNums = all.filter(n => !disabledNums.includes(n));
+  const totalDaily = activeNums.length * DAILY_LIMIT;
+  const totalMonthly = activeNums.length * MONTHLY_LIMIT;
+  const usedDaily = activeNums.reduce((s, n) => s + getDailyUsed(n), 0);
+  const usedMonthly = activeNums.reduce((s, n) => s + getMonthlyUsed(n), 0);
+  const remDaily = Math.max(0, totalDaily - usedDaily);
+  const remMonthly = Math.max(0, totalMonthly - usedMonthly);
+
+  document.getElementById('sumDailyTotal').textContent = '৳' + fmt(totalDaily);
+  document.getElementById('sumMonthTotal').textContent = '৳' + fmt(totalMonthly);
+
+  const dRemEl = document.getElementById('sumDailyRem');
+  const mRemEl = document.getElementById('sumMonthRem');
+  dRemEl.textContent = '৳' + fmt(remDaily);
+  mRemEl.textContent = '৳' + fmt(remMonthly);
+  dRemEl.className = 'ss-rem ' + getStatus(remDaily, totalDaily || 1);
+  mRemEl.className = 'ss-rem ' + getStatus(remMonthly, totalMonthly || 1);
+
+  // cash summary — all nums (including disabled), today only
+  const t = today();
+  let totalIn = 0, totalOut = 0, totalBal = 0;
+  Object.values(GROUPS).flat().forEach(num => {
+    const txns = getNumData(num).transactions;
+    totalIn  += txns.filter(x => x.date === t && (x.type||'in') === 'in').reduce((s,x) => s+x.amount, 0);
+    totalOut += txns.filter(x => x.date === t && x.type === 'out').reduce((s,x) => s+x.amount, 0);
+    totalBal += getBalance(num);
+  });
+  document.getElementById('csTotalIn').textContent  = '৳' + fmt(totalIn);
+  document.getElementById('csTotalOut').textContent = '৳' + fmt(totalOut);
+  document.getElementById('csTotalBal').textContent = '৳' + fmt(totalBal);
+}
+
+function renderTabs() {
+  const keys = Object.keys(GROUPS);
+  if (!keys.includes(currentGroup)) currentGroup = keys[0] || '';
+  document.getElementById('groupTabs').innerHTML = keys.map(g =>
+    `<div class="tab ${g === currentGroup ? 'active' : ''}" onclick="switchGroup('${g}')">${g}</div>`
+  ).join('');
+}
+
+function switchGroup(g) { currentGroup = g; clearSelection(); renderTabs(); render(); }
+
+function openModal(num) {
+  selectedNum = num;
+  document.getElementById('modalNum').textContent = num;
+  document.getElementById('modalGroup').textContent = currentGroup;
+  updateModal();
+  document.getElementById('modalOverlay').classList.add('open');
+  document.getElementById('amountInput').value = '';
+  setTimeout(() => document.getElementById('amountInput').focus(), 300);
+  updateDisableBtn();
+}
+
+function updateModal() {
+  const dUsed = getDailyUsed(selectedNum), mUsed = getMonthlyUsed(selectedNum);
+  const dRem = Math.max(0, DAILY_LIMIT - dUsed), mRem = Math.max(0, MONTHLY_LIMIT - mUsed);
+  document.getElementById('dUsed').textContent = fmt(dUsed);
+  document.getElementById('mUsed').textContent = fmt(mUsed);
+  const dEl = document.getElementById('dRem'), mEl = document.getElementById('mRem');
+  dEl.textContent = fmt(dRem); mEl.textContent = fmt(mRem);
+  dEl.style.color = `var(--${getStatus(dRem, DAILY_LIMIT)})`;
+  mEl.style.color = `var(--${getStatus(mRem, MONTHLY_LIMIT)})`;
+  const txns = getNumData(selectedNum).transactions.slice().reverse().slice(0, 20);
+  // balance
+  const bal = getBalance(selectedNum);
+  const balEl = document.getElementById('balanceVal');
+  balEl.textContent = (bal >= 0 ? '৳' : '-৳') + fmt(Math.abs(bal));
+  balEl.className = 'bal-val ' + (bal > 0 ? 'pos' : bal < 0 ? 'neg' : 'zero');
+
+  document.getElementById('historyList').innerHTML = txns.length === 0
+    ? `<div style="color:var(--muted);font-size:12px;padding:10px 0;text-align:center">কোনো transaction নেই</div>`
+    : txns.map(t => {
+      const isOut = t.type === 'out';
+      return `
+      <div class="history-item">
+        <span class="h-date">${t.date} ${t.time || ''}</span>
+        <span class="h-amt ${isOut ? 'out' : ''}">${isOut ? '-' : '+'}৳${fmt(t.amount)}</span>
+        <span class="h-del" onclick="deleteTransaction('${selectedNum}','${t.id}')">✕</span>
+      </div>`;
+    }).join('');
+}
+
+function nowTime() {
+  const d = new Date();
+  const h = d.getHours(), m = d.getMinutes();
+  const ampm = h >= 12 ? "PM" : "AM";
+  const hh = h % 12 || 12;
+  return `${String(hh).padStart(2,"0")}:${String(m).padStart(2,"0")} ${ampm}`;
+}
+
+function addTransaction(type) {
+  const inputId = type === 'out' ? 'withdrawInput' : 'amountInput';
+  const amt = parseInt(document.getElementById(inputId).value);
+  if (!amt || amt <= 0) return;
+  getNumData(selectedNum).transactions.push({ id: Date.now().toString(), date: today(), time: nowTime(), amount: amt, type: type || 'in' });
+  saveData(); document.getElementById(inputId).value = '';
+  updateModal(); render();
+}
+
+function deleteTransaction(num, id) {
+  getNumData(num).transactions = getNumData(num).transactions.filter(t => t.id !== id);
+  saveData(); updateModal(); render();
+}
+
+
+function toggleDisable() {
+  const idx = disabledNums.indexOf(selectedNum);
+  if (idx === -1) disabledNums.push(selectedNum);
+  else disabledNums.splice(idx, 1);
+  saveDisabled();
+  updateDisableBtn();
+  render();
+}
+
+function updateDisableBtn() {
+  const btn = document.getElementById('btnDisable');
+  if (!btn) return;
+  const isOff = disabledNums.includes(selectedNum);
+  btn.textContent = isOff ? '✅ Enable করো' : '🚫 Disable করো';
+  btn.style.borderColor = isOff ? 'var(--green)' : 'var(--red)';
+  btn.style.color = isOff ? 'var(--green)' : 'var(--red)';
+}
+
+function replaceNumber() {
+  const newNum = document.getElementById('replaceInput').value.trim();
+  if (!newNum || newNum.length < 10) { showToast('⚠️ Valid number দাও!'); return; }
+  const grp = GROUPS[currentGroup];
+  const idx = grp.indexOf(selectedNum);
+  if (idx === -1) return;
+  // move data
+  if (data[selectedNum]) { data[newNum] = data[selectedNum]; delete data[selectedNum]; }
+  // move disabled
+  const dIdx = disabledNums.indexOf(selectedNum);
+  if (dIdx !== -1) { disabledNums[dIdx] = newNum; }
+  // replace in group
+  grp[idx] = newNum;
+  saveGroups(); saveData(); saveDisabled();
+  showToast(`✅ ${selectedNum} → ${newNum} replace হয়েছে!`);
+  closeModal();
+  render();
+}
+
+function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); selectedNum = null; }
+
+document.getElementById('modalOverlay').addEventListener('click', function(e) { if (e.target === this) closeModal(); });
+document.getElementById('amountInput').addEventListener('keydown', e => { if (e.key === 'Enter') addTransaction('in'); });
+document.getElementById('withdrawInput').addEventListener('keydown', e => { if (e.key === 'Enter') addTransaction('out'); });
+document.getElementById('bulkAmount').addEventListener('keydown', e => { if (e.key === 'Enter') bulkAddTransaction('in'); });
+document.getElementById('searchInput').addEventListener('input', render);
+
+const now = new Date();
+document.getElementById('todayDate').textContent = now.toLocaleDateString('en-GB');
+document.getElementById('daysLeft').textContent = `${new Date(now.getFullYear(), now.getMonth()+1, 0).getDate() - now.getDate()} days left`;
+
+renderTabs(); render();
+</script>
+</body>
+</html>
